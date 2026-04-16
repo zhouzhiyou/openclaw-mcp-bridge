@@ -1,166 +1,136 @@
-# 小龙虾 MCP Bridge
+# OpenClaw MCP 桥接服务
 
-让外部系统（如七牛、小智平台）通过 MCP 协议给小龙虾下达命令。
+云端 MCP 服务 + 本地桥接客户端，实现云端的 AI 智能体控制本地小龙虾。
+
+## 项目结构
+
+```
+├── server/     # Java MCP 服务 (云端部署)
+├── client/     # Python 桥接客户端 (本地运行)
+└── README.md
+```
 
 ## 架构
 
 ```
-外部系统（七牛/小智/AI）
-    ↓ MCP 调用
-start_xiaozhi.py（连接器）
-    ↓ stdio
-mcp_bridge.py（MCP Server）
-    ↓ OpenClaw CLI
-小龙虾 Agent
-    ↓ 执行命令
-返回结果
+┌─────────────────────────────────────────────────────────────────────┐
+│                              云端                                    │
+│  ┌──────────────┐      ┌──────────────────────────────────────────┐│
+│  │ 七牛/小智平台 │ ───→ │              MCP 服务 (server)           ││
+│  │ (携带MAC地址) │      │  ┌────────────┐  ┌────────────────────┐  ││
+│  └──────────────┘      │  │ MCP Tools  │  │  WebSocket Server  │  ││
+│                        │  └────────────┘  └────────────────────┘  ││
+│                        └──────────────────────────────────────────┘│
+│                                               ▲                     │
+└───────────────────────────────────────────────│─────────────────────┘
+                                                │ WebSocket
+┌───────────────────────────────────────────────│─────────────────────┐
+│                              内网             │                     │
+│                        ┌──────────────────────│─────────────────┐   │
+│                        │                      ▼                 │   │
+│                        │   ┌──────────────────────────────────┐│   │
+│                        │   │      桥接客户端 (client)          ││   │
+│                        │   │    (注册时携带MAC地址和会话ID)    ││   │
+│                        │   └──────────────────────────────────┘│   │
+│                        │                 │                      │   │
+│                        │                 │ CLI                  │   │
+│                        │                 ▼                      │   │
+│                        │   ┌──────────────────────────────────┐│   │
+│                        │   │          小龙虾                  ││   │
+│                        │   └──────────────────────────────────┘│   │
+│                        └────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────────────┘
 ```
 
-## 文件说明
+## 功能特性
 
-| 文件 | 作用 |
-|------|------|
-| `mcp_bridge.py` | MCP Server，定义了给小龙虾发命令的工具 |
-| `start_xiaozhi.py` | 连接七牛/小智平台的启动器 |
-| `config.json` | 配置文件 |
+- 🖥️ **图形界面**: 跨平台 Tkinter GUI，支持 Windows 和 macOS
+- 📱 **扫码绑定**: 手机扫码登录，自动获取设备 MAC 地址
+- 📑 **会话管理**: 自动获取小龙虾会话列表，一键选择
+- 🔄 **实时连接**: WebSocket 长连接，支持自动重连
+- 📋 **命令执行**: 接收云端命令，本地执行小龙虾
 
-## 系统要求
+## 工作流程
 
-- Python 3.8+
-- Node.js >= 22.16.0（OpenClaw CLI 依赖）
-- 支持 Windows / macOS / Linux
+1. **本地客户端注册**: 客户端启动后，携带 MAC 地址和小龙虾会话ID 连接到 MCP 服务的 WebSocket
+2. **智能体请求**: 云端智能体请求时，通过 HTTP Header `X-Linx-Mac-Address` 传递设备 MAC 地址
+3. **路由转发**: MCP 服务根据 MAC 地址找到对应的客户端连接，转发命令
+4. **本地执行**: 客户端调用本地小龙虾 CLI 执行命令
+5. **结果返回**: 执行结果原路返回给智能体
 
 ## 快速开始
 
-### 1. 安装依赖
+### 1. 部署 MCP 服务 (云端)
 
 ```bash
-pip install mcp websockets httpx
+cd server
+mvn clean package -DskipTests
+java -jar target/aigf-openclaw-mcp-1.0.0.jar
 ```
 
-### 2. 配置
+服务启动后：
+- MCP 端点: `http://localhost:8000`
+- WebSocket 端点: `ws://localhost:8000/ws/bridge`
+- 登录页面: `http://localhost:8000/static/login.html`
 
-编辑 `config.json`：
+**配置说明**：
 
-```json
-{
-    "OPENCLAW_GATEWAY_URL": "http://127.0.0.1:18789",
-    "OPENCLAW_GATEWAY_TOKEN": "your-gateway-token",
-    "OPENCLAW_SESSION_ID": "your-session-id",
-    "MCP_ENDPOINT": "wss://api.xiaozhi.me/mcp/?token=YOUR_XIAOZHI_TOKEN",
-    "DEFAULT_TIMEOUT": 120
-}
+修改 `application.yml` 配置万物连服务地址：
+
+```yaml
+wanwulian:
+  base-url: http://your-wanwulian-server:48080
+  api-prefix: /wanwulian-api
 ```
 
-获取配置信息：
-
-- **Gateway URL**: 运行 `openclaw status` 查看
-- **Gateway Token**: 在 `~/.openclaw/openclaw.json` 的 `gateway.auth.token`
-- **Session ID**: 在 OpenClaw 中创建或获取
-- **MCP_ENDPOINT**: 登录七牛/小智平台创建 MCP 接入点获取
-
-### 3. 运行
+### 2. 运行桥接客户端 (本地)
 
 ```bash
-cd openclaw-mcp-bridge
-python start_xiaozhi.py
+cd client
+pip install -r requirements.txt
+python ui.py
 ```
 
-## 支持的 MCP 工具
+**配置项**：
+- **服务器地址**: MCP 服务的 WebSocket 地址，如 `ws://your-server:8000/ws/bridge`
+- **设备MAC地址**: 点击"扫码绑定"自动获取，或手动输入
+- **小龙虾会话**: 从下拉列表中选择
 
-### send_command
+### 3. 智能体调用
 
-向小龙虾发送任务指令并等待执行结果。
+智能体请求时需要在 HTTP Header 中传递：
+- `X-Linx-Mac-Address`: 设备 MAC 地址
 
-```json
-{
-    "name": "send_command",
-    "arguments": {
-        "command": "读取 C:\\test.txt 文件内容",
-        "timeout": 120
-    }
-}
-```
+## 组件说明
 
-**适用场景**：执行具体任务（读写文件、操作浏览器、执行代码等）
+| 组件 | 目录 | 语言 | 部署位置 |
+|------|------|------|----------|
+| MCP 服务 | server/ | Java | 云端服务器 |
+| 桥接客户端 | client/ | Python | 本地电脑 |
 
-### quick_message
+## API 接口
 
-向小龙虾发送简短消息进行对话。
+### 用户登录接口
 
-```json
-{
-    "name": "quick_message",
-    "arguments": {
-        "message": "提醒我下午开会"
-    }
-}
-```
+| 接口 | 方法 | 说明 |
+|------|------|------|
+| `/api/user/captcha` | POST | 发送手机验证码 |
+| `/api/user/login` | POST | 手机号登录并返回设备列表 |
+| `/api/user/devices` | GET | 获取用户设备列表 |
 
-**适用场景**：快速问答、简单对话、确认事项
+### 扫码登录接口
 
-### check_health
+| 接口 | 方法 | 说明 |
+|------|------|------|
+| `/api/login-session/create` | POST | 创建登录会话 |
+| `/api/login-session/result/{sessionId}` | GET | 查询登录结果 |
+| `/api/login-session/confirm/{sessionId}` | POST | 确认选择设备 |
 
-检查小龙虾 Gateway 是否正常运行。
+## 相关文档
 
-```json
-{
-    "name": "check_health",
-    "arguments": {}
-}
-```
+- [MCP 服务文档](server/README.md)
+- [桥接客户端文档](client/README.md)
 
-**适用场景**：诊断连接问题
+## 许可证
 
-## 小龙虾能力
-
-小龙虾是一个运行在用户本地的 AI Agent，具备以下能力：
-
-- 读写文件、执行代码、操作浏览器
-- 搜索网页、访问飞书文档
-- 控制电脑上的应用程序
-- 回答问题和提供建议
-
-## 测试
-
-不连接外部平台，直接测试 MCP Bridge：
-
-```bash
-python mcp_bridge.py
-```
-
-然后通过标准输入发送 MCP 请求（JSON-RPC 格式）。
-
-## 日志
-
-程序运行时会输出详细日志，包括：
-- MCP 工具调用记录
-- OpenClaw CLI 执行状态
-- 错误和异常信息
-
-## 故障排查
-
-1. **连接失败**: 检查 `config.json` 中的 `MCP_ENDPOINT` 是否正确
-2. **命令超时**: 增加 `timeout` 参数或 `DEFAULT_TIMEOUT` 配置
-3. **找不到 OpenClaw CLI**:
-   - Windows: 确保 `openclaw` 在 PATH 中，或检查 `~/.openclaw/bin/openclaw.exe`
-   - macOS/Linux: 检查 `~/.openclaw/bin/openclaw` 或 `/usr/local/bin/openclaw`
-4. **Node.js 版本过低**:
-   - OpenClaw 要求 Node.js >= 22.16.0
-   - 升级方法：
-     ```bash
-     # 使用 nvm-windows 升级
-     nvm install 22.16.0
-     nvm use 22.16.0
-     
-     # 或直接从官网下载安装
-     # https://nodejs.org/en/download/
-     ```
-5. **编码问题**: 程序已自动处理 UTF-8/GBK/GB2312 编码
-
-## 跨平台兼容性
-
-本项目已针对跨平台兼容进行优化：
-- 自动检测 OpenClaw CLI 安装路径
-- 支持不同操作系统的编码格式
-- 使用标准 Python 库，无平台特定依赖
+MIT License
