@@ -30,8 +30,31 @@ CONFIG = load_config()
 SESSION_ID = CONFIG.get("OPENCLAW_SESSION_ID", "")
 DEFAULT_TIMEOUT = CONFIG.get("DEFAULT_TIMEOUT", 120)
 
-# 查找 openclaw CLI
-OPENCLAW_BIN = shutil.which("openclaw") or os.path.expanduser("~/.openclaw/bin/openclaw")
+# 查找 openclaw CLI（跨平台）
+def find_openclaw_cli() -> str:
+    """查找 OpenClaw CLI 路径，支持 Windows 和 macOS/Linux"""
+    # 1. 先在 PATH 中查找
+    cli = shutil.which("openclaw")
+    if cli:
+        return cli
+
+    # 2. 检查常见安装路径
+    home = os.path.expanduser("~")
+    possible_paths = [
+        os.path.join(home, ".openclaw", "bin", "openclaw"),
+        os.path.join(home, ".openclaw", "bin", "openclaw.exe"),  # Windows
+        os.path.join(home, ".local", "bin", "openclaw"),  # Linux/macOS
+        "/usr/local/bin/openclaw",  # macOS
+    ]
+
+    for path in possible_paths:
+        if os.path.isfile(path):
+            return path
+
+    # 3. 默认返回第一个可能的路径（会在后面报错）
+    return os.path.join(home, ".openclaw", "bin", "openclaw")
+
+OPENCLAW_BIN = find_openclaw_cli()
 
 # ---------------- 日志 ----------------
 logging.basicConfig(
@@ -54,18 +77,26 @@ server = Server("xiaolongxia-bridge")
 
 def _run_cli_sync(message: str, timeout: int, session_id: str) -> dict:
     """同步执行 CLI（在线程中运行）"""
-    cmd = f'"{OPENCLAW_BIN}" agent -m "{message}" --json --timeout {timeout} --session-id {session_id}'
+    # 使用列表形式传参，避免 shell 注入，跨平台兼容
+    cmd = [
+        OPENCLAW_BIN,
+        "agent",
+        "-m", message,
+        "--json",
+        "--timeout", str(timeout),
+        "--session-id", session_id
+    ]
     logger.info(f"[THREAD] 开始执行 CLI 命令...")
-    logger.info(f"[THREAD] 命令: {cmd}")
+    logger.info(f"[THREAD] 命令: {' '.join(cmd[:3])}... (message truncated)")
 
     start_time = time.time()
     logger.info("[THREAD] 调用 subprocess.run...")
 
     try:
         # 使用 stdin=DEVNULL 避免 stdio 冲突（MCP Server 使用 stdin/stdout）
+        # 不使用 shell=True，跨平台兼容
         result = subprocess.run(
             cmd,
-            shell=True,
             stdin=subprocess.DEVNULL,  # 关键：隔离 stdin
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,    # 分离 stderr，避免混合

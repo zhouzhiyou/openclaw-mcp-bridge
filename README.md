@@ -24,6 +24,11 @@ mcp_bridge.py（MCP Server）
 | `start_xiaozhi.py` | 连接七牛/小智平台的启动器 |
 | `config.json` | 配置文件 |
 
+## 系统要求
+
+- Python 3.8+
+- 支持 Windows / macOS / Linux
+
 ## 快速开始
 
 ### 1. 安装依赖
@@ -56,7 +61,7 @@ pip install mcp websockets httpx
 ### 3. 运行
 
 ```bash
-cd D:/project/openclaw-mcp-bridge
+cd openclaw-mcp-bridge
 python start_xiaozhi.py
 ```
 
@@ -136,4 +141,14 @@ python mcp_bridge.py
 
 1. **连接失败**: 检查 `config.json` 中的 `MCP_ENDPOINT` 是否正确
 2. **命令超时**: 增加 `timeout` 参数或 `DEFAULT_TIMEOUT` 配置
-3. **找不到 OpenClaw CLI**: 确保 `openclaw` 在 PATH 中，或检查 `~/.openclaw/bin/openclaw`
+3. **找不到 OpenClaw CLI**:
+   - Windows: 确保 `openclaw` 在 PATH 中，或检查 `~/.openclaw/bin/openclaw.exe`
+   - macOS/Linux: 检查 `~/.openclaw/bin/openclaw` 或 `/usr/local/bin/openclaw`
+4. **编码问题**: 程序已自动处理 UTF-8/GBK/GB2312 编码
+
+## 跨平台兼容性
+
+本项目已针对跨平台兼容进行优化：
+- 自动检测 OpenClaw CLI 安装路径
+- 支持不同操作系统的编码格式
+- 使用标准 Python 库，无平台特定依赖
