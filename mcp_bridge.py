@@ -77,34 +77,62 @@ server = Server("xiaolongxia-bridge")
 
 def _run_cli_sync(message: str, timeout: int, session_id: str) -> dict:
     """同步执行 CLI（在线程中运行）"""
-    # 使用列表形式传参，避免 shell 注入，跨平台兼容
-    cmd = [
-        OPENCLAW_BIN,
-        "agent",
-        "-m", message,
-        "--json",
-        "--timeout", str(timeout),
-        "--session-id", session_id
-    ]
+    # Windows 上 .CMD/.BAT 文件需要 shell=True
+    use_shell = sys.platform == "win32" and (
+        OPENCLAW_BIN.lower().endswith(".cmd") or
+        OPENCLAW_BIN.lower().endswith(".bat")
+    )
+
     logger.info(f"[THREAD] 开始执行 CLI 命令...")
-    logger.info(f"[THREAD] 命令: {' '.join(cmd[:3])}... (message truncated)")
+    logger.info(f"[THREAD] CLI: {OPENCLAW_BIN}")
+    logger.info(f"[THREAD] use_shell: {use_shell}")
 
     start_time = time.time()
     logger.info("[THREAD] 调用 subprocess.run...")
 
     try:
-        # 使用 stdin=DEVNULL 避免 stdio 冲突（MCP Server 使用 stdin/stdout）
-        # 不使用 shell=True，跨平台兼容
-        result = subprocess.run(
-            cmd,
-            stdin=subprocess.DEVNULL,  # 关键：隔离 stdin
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,    # 分离 stderr，避免混合
-            text=True,
-            encoding='utf-8',
-            errors='replace',
-            timeout=timeout + 30
-        )
+        if use_shell:
+            # Windows 脚本文件需要 shell=True，使用字符串命令
+            # 使用 subprocess.list2cmdline 正确转义参数
+            cmd_str = subprocess.list2cmdline([
+                OPENCLAW_BIN,
+                "agent",
+                "-m", message,
+                "--json",
+                "--timeout", str(timeout),
+                "--session-id", session_id
+            ])
+            result = subprocess.run(
+                cmd_str,
+                shell=True,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                encoding='utf-8',
+                errors='replace',
+                timeout=timeout + 30
+            )
+        else:
+            # Unix/macOS 或直接可执行文件，使用列表形式
+            cmd = [
+                OPENCLAW_BIN,
+                "agent",
+                "-m", message,
+                "--json",
+                "--timeout", str(timeout),
+                "--session-id", session_id
+            ]
+            result = subprocess.run(
+                cmd,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                encoding='utf-8',
+                errors='replace',
+                timeout=timeout + 30
+            )
         logger.info(f"[THREAD] subprocess.run 返回，returncode={result.returncode}")
         if result.stderr:
             logger.info(f"[THREAD] stderr: {result.stderr[:500]}")
