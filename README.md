@@ -27,6 +27,7 @@ mcp_bridge.py（MCP Server）
 ## 系统要求
 
 - Python 3.8+
+- Node.js >= 22.16.0（OpenClaw CLI 依赖）
 - 支持 Windows / macOS / Linux
 
 ## 快速开始
@@ -144,7 +145,18 @@ python mcp_bridge.py
 3. **找不到 OpenClaw CLI**:
    - Windows: 确保 `openclaw` 在 PATH 中，或检查 `~/.openclaw/bin/openclaw.exe`
    - macOS/Linux: 检查 `~/.openclaw/bin/openclaw` 或 `/usr/local/bin/openclaw`
-4. **编码问题**: 程序已自动处理 UTF-8/GBK/GB2312 编码
+4. **Node.js 版本过低**:
+   - OpenClaw 要求 Node.js >= 22.16.0
+   - 升级方法：
+     ```bash
+     # 使用 nvm-windows 升级
+     nvm install 22.16.0
+     nvm use 22.16.0
+     
+     # 或直接从官网下载安装
+     # https://nodejs.org/en/download/
+     ```
+5. **编码问题**: 程序已自动处理 UTF-8/GBK/GB2312 编码
 
 ## 跨平台兼容性
 
