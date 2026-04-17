@@ -14,8 +14,8 @@ public class ClientSession {
     /** 客户端ID */
     private String clientId;
 
-    /** 智能体ID */
-    private String agentId;
+    /** 设备MAC地址 */
+    private String macAddress;
 
     /** WebSocket 会话 */
     private WebSocketSession session;
@@ -26,9 +26,9 @@ public class ClientSession {
     /** 最后活跃时间 */
     private LocalDateTime lastActiveTime;
 
-    public ClientSession(String clientId, String agentId, WebSocketSession session) {
+    public ClientSession(String clientId, String macAddress, WebSocketSession session) {
         this.clientId = clientId;
-        this.agentId = agentId;
+        this.macAddress = macAddress;
         this.session = session;
         this.connectTime = LocalDateTime.now();
         this.lastActiveTime = LocalDateTime.now();

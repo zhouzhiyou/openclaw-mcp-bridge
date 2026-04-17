@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>设备绑定登录</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 24px;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .step-indicator {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+
+        .step {
+            display: flex;
+            align-items: center;
+        }
+
+        .step-number {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #e0e0e0;
+            color: #999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .step.active .step-number {
+            background: #667eea;
+            color: white;
+        }
+
+        .step.completed .step-number {
+            background: #4caf50;
+            color: white;
+        }
+
+        .step-line {
+            width: 40px;
+            height: 2px;
+            background: #e0e0e0;
+            margin: 0 8px;
+        }
+
+        .step.completed + .step .step-line,
+        .step.completed .step-line {
+            background: #4caf50;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            color: #333;
+            font-size: 14px;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        .input-group input {
+            flex: 1;
+        }
+
+        input[type="text"],
+        input[type="tel"] {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-primary:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .btn-secondary {
+            background: #f5f5f5;
+            color: #666;
+            padding: 12px 20px;
+            width: auto;
+            min-width: 100px;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        .btn-secondary:disabled {
+            color: #ccc;
+            cursor: not-allowed;
+        }
+
+        .error-message {
+            color: #f44336;
+            font-size: 14px;
+            margin-top: 10px;
+            text-align: center;
+        }
+
+        .success-message {
+            color: #4caf50;
+            font-size: 14px;
+            margin-top: 10px;
+            text-align: center;
+        }
+
+        /* 步骤页面 */
+        .step-page {
+            display: none;
+        }
+
+        .step-page.active {
+            display: block;
+        }
+
+        /* 设备列表 */
+        .device-list {
+            margin-top: 20px;
+        }
+
+        .device-item {
+            display: flex;
+            align-items: center;
+            padding: 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .device-item:hover {
+            border-color: #667eea;
+            background: #f8f9ff;
+        }
+
+        .device-item.selected {
+            border-color: #667eea;
+            background: #f0f3ff;
+        }
+
+        .device-icon {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-right: 16px;
+        }
+
+        .device-icon svg {
+            width: 24px;
+            height: 24px;
+            fill: white;
+        }
+
+        .device-info {
+            flex: 1;
+        }
+
+        .device-name {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 4px;
+        }
+
+        .device-mac {
+            font-size: 12px;
+            color: #999;
+            font-family: monospace;
+        }
+
+        .device-check {
+            width: 24px;
+            height: 24px;
+            border: 2px solid #e0e0e0;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .device-item.selected .device-check {
+            background: #667eea;
+            border-color: #667eea;
+        }
+
+        .device-item.selected .device-check svg {
+            fill: white;
+        }
+
+        /* 加载动画 */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #fff;
+            border-radius: 50%;
+            border-top-color: transparent;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* 完成页面 */
+        .complete-icon {
+            width: 80px;
+            height: 80px;
+            background: #4caf50;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0 auto 20px;
+        }
+
+        .complete-icon svg {
+            width: 40px;
+            height: 40px;
+            fill: white;
+        }
+
+        .complete-title {
+            text-align: center;
+            font-size: 20px;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .complete-desc {
+            text-align: center;
+            color: #666;
+            font-size: 14px;
+        }
+
+        .no-device {
+            text-align: center;
+            padding: 40px 20px;
+            color: #666;
+        }
+
+        .no-device svg {
+            width: 64px;
+            height: 64px;
+            fill: #ccc;
+            margin-bottom: 16px;
+        }
+
+        /* 倒计时 */
+        .countdown {
+            font-size: 14px;
+            color: #999;
+            margin-top: 10px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>设备绑定登录</h1>
+            <p>登录后选择要绑定的设备</p>
+        </div>
+
+        <!-- 步骤指示器 -->
+        <div class="step-indicator">
+            <div class="step active" id="step1-indicator">
+                <div class="step-number">1</div>
+            </div>
+            <div class="step-line"></div>
+            <div class="step" id="step2-indicator">
+                <div class="step-number">2</div>
+            </div>
+            <div class="step-line"></div>
+            <div class="step" id="step3-indicator">
+                <div class="step-number">3</div>
+            </div>
+        </div>
+
+        <!-- 步骤1: 输入手机号 -->
+        <div class="step-page active" id="step1">
+            <div class="form-group">
+                <label>手机号码</label>
+                <input type="tel" id="phone" placeholder="请输入手机号" maxlength="11">
+            </div>
+            <button class="btn btn-primary" id="sendCaptchaBtn" onclick="sendCaptcha()">
+                获取验证码
+            </button>
+            <div id="step1-error" class="error-message"></div>
+        </div>
+
+        <!-- 步骤2: 输入验证码并登录 -->
+        <div class="step-page" id="step2">
+            <div class="form-group">
+                <label>验证码</label>
+                <div class="input-group">
+                    <input type="text" id="captcha" placeholder="请输入6位验证码" maxlength="6">
+                    <button class="btn btn-secondary" id="resendBtn" onclick="sendCaptcha()">重发</button>
+                </div>
+                <div class="countdown" id="countdown"></div>
+            </div>
+            <button class="btn btn-primary" id="loginBtn" onclick="login()">
+                登录
+            </button>
+            <div id="step2-error" class="error-message"></div>
+        </div>
+
+        <!-- 步骤3: 选择设备 -->
+        <div class="step-page" id="step3">
+            <div class="form-group">
+                <label>选择设备</label>
+            </div>
+            <div class="device-list" id="deviceList">
+                <!-- 设备列表将动态生成 -->
+            </div>
+            <button class="btn btn-primary" id="confirmBtn" onclick="confirmDevice()" disabled>
+                确认绑定
+            </button>
+            <div id="step3-error" class="error-message"></div>
+        </div>
+
+        <!-- 完成页面 -->
+        <div class="step-page" id="complete">
+            <div class="complete-icon">
+                <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg>
+            </div>
+            <div class="complete-title">绑定成功</div>
+            <div class="complete-desc">设备已绑定，请在客户端继续操作</div>
+        </div>
+    </div>
+
+    <script>
+        // 从 URL 获取 sessionId
+        const urlParams = new URLSearchParams(window.location.search);
+        const sessionId = urlParams.get('session');
+
+        // 状态
+        let phone = '';
+        let token = '';
+        let devices = [];
+        let selectedDevice = null;
+        let countdownTimer = null;
+
+        // 检查 sessionId
+        if (!sessionId) {
+            document.getElementById('step1').innerHTML = '<div class="error-message">无效的登录链接，请重新扫码</div>';
+        }
+
+        // 发送验证码
+        async function sendCaptcha() {
+            phone = document.getElementById('phone').value.trim();
+
+            if (!phone || !/^1[3-9]\d{9}$/.test(phone)) {
+                showError('step1-error', '请输入正确的手机号');
+                return;
+            }
+
+            const btn = document.getElementById('sendCaptchaBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loading"></span>';
+
+            try {
+                const response = await fetch(`/api/login-session/${sessionId}/captcha`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showStep(2);
+                    startCountdown(60);
+                } else {
+                    showError('step1-error', result.message);
+                    btn.disabled = false;
+                    btn.innerHTML = '获取验证码';
+                }
+            } catch (e) {
+                showError('step1-error', '网络错误，请重试');
+                btn.disabled = false;
+                btn.innerHTML = '获取验证码';
+            }
+        }
+
+        // 登录
+        async function login() {
+            const captcha = document.getElementById('captcha').value.trim();
+
+            if (!captcha || captcha.length !== 6) {
+                showError('step2-error', '请输入6位验证码');
+                return;
+            }
+
+            const btn = document.getElementById('loginBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loading"></span>';
+
+            try {
+                const response = await fetch(`/api/login-session/${sessionId}/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone, captcha })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    token = result.data.token;
+                    devices = result.data.devices || [];
+                    showStep(3);
+                    renderDevices();
+                } else {
+                    showError('step2-error', result.message);
+                    btn.disabled = false;
+                    btn.innerHTML = '登录';
+                }
+            } catch (e) {
+                showError('step2-error', '网络错误，请重试');
+                btn.disabled = false;
+                btn.innerHTML = '登录';
+            }
+        }
+
+        // 渲染设备列表
+        function renderDevices() {
+            const list = document.getElementById('deviceList');
+
+            if (devices.length === 0) {
+                list.innerHTML = `
+                    <div class="no-device">
+                        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15h2v2h-2v-2zm0-8h2v6h-2V9z"/></svg>
+                        <div>暂无绑定设备</div>
+                        <div style="font-size: 12px; margin-top: 8px;">请先在设备上完成注册</div>
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = devices.map((device, index) => `
+                <div class="device-item" onclick="selectDevice(${index})">
+                    <div class="device-icon">
+                        <svg viewBox="0 0 24 24"><path d="M4 6h18V4H4c-1.1 0-2 .9-2 2v11H0v3h14v-3H4V6zm19 2h-6c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h6c.55 0 1-.45 1-1V9c0-.55-.45-1-1-1zm-1 9h-4v-7h4v7z"/></svg>
+                    </div>
+                    <div class="device-info">
+                        <div class="device-name">${device.alias || device.board || '未命名设备'}</div>
+                        <div class="device-mac">${device.macAddress || 'N/A'}</div>
+                    </div>
+                    <div class="device-check">
+                        <svg viewBox="0 0 24 24" width="16" height="16"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // 选择设备
+        function selectDevice(index) {
+            selectedDevice = devices[index];
+            document.querySelectorAll('.device-item').forEach((item, i) => {
+                item.classList.toggle('selected', i === index);
+            });
+            document.getElementById('confirmBtn').disabled = false;
+        }
+
+        // 确认设备
+        async function confirmDevice() {
+            if (!selectedDevice) {
+                showError('step3-error', '请选择设备');
+                return;
+            }
+
+            const btn = document.getElementById('confirmBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loading"></span>';
+
+            try {
+                const response = await fetch(`/api/login-session/confirm/${sessionId}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ macAddress: selectedDevice.macAddress })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showStep(4);
+                } else {
+                    showError('step3-error', result.message);
+                    btn.disabled = false;
+                    btn.innerHTML = '确认绑定';
+                }
+            } catch (e) {
+                showError('step3-error', '网络错误，请重试');
+                btn.disabled = false;
+                btn.innerHTML = '确认绑定';
+            }
+        }
+
+        // 显示步骤
+        function showStep(step) {
+            document.querySelectorAll('.step-page').forEach((page, i) => {
+                page.classList.toggle('active', i + 1 === step);
+            });
+
+            document.querySelectorAll('.step').forEach((indicator, i) => {
+                indicator.classList.remove('active', 'completed');
+                if (i + 1 < step) {
+                    indicator.classList.add('completed');
+                } else if (i + 1 === step) {
+                    indicator.classList.add('active');
+                }
+            });
+        }
+
+        // 显示错误
+        function showError(elementId, message) {
+            const el = document.getElementById(elementId);
+            el.textContent = message;
+            setTimeout(() => el.textContent = '', 3000);
+        }
+
+        // 倒计时
+        function startCountdown(seconds) {
+            const el = document.getElementById('countdown');
+            const btn = document.getElementById('resendBtn');
+            btn.disabled = true;
+
+            let remaining = seconds;
+            el.textContent = `${remaining}秒后可重发`;
+
+            countdownTimer = setInterval(() => {
+                remaining--;
+                if (remaining <= 0) {
+                    clearInterval(countdownTimer);
+                    el.textContent = '';
+                    btn.disabled = false;
+                } else {
+                    el.textContent = `${remaining}秒后可重发`;
+                }
+            }, 1000);
+        }
+    </script>
+</body>
+</html>

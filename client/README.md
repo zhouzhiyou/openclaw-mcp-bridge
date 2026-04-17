@@ -1,14 +1,14 @@
 # OpenClaw MCP 桥接客户端
 
-本地桥接客户端，用于连接云端 MCP 服务，接收命令并在本地执行 OpenClaw。
+本地桥接客户端，用于连接云端 MCP 服务，接收命令并在本地执行小龙虾。
 
 ## 架构
 
 ```
 云端 MCP 服务
-    ↑ WebSocket
+    ↑ WebSocket (注册时携带 MAC 地址)
 本地桥接客户端 (本服务)
-    ↓ CLI
+    ↓ CLI (openclaw agent -m "命令" --session-id 会话ID)
 小龙虾
 ```
 
@@ -16,9 +16,11 @@
 
 - 🖥️ **图形界面**: 使用 Tkinter 构建的跨平台 GUI
 - 🔄 **实时连接**: WebSocket 长连接，支持自动重连
-- 📋 **命令执行**: 接收云端命令并在本地执行
+- 📋 **命令执行**: 接收云端命令并在本地调用小龙虾执行
 - 💓 **心跳保活**: 自动发送心跳保持连接
 - 💾 **配置保存**: 自动保存配置到本地文件
+- 📑 **会话管理**: 自动获取并显示小龙虾会话列表，支持一键选择
+- 📱 **扫码绑定**: 通过扫码登录自动获取设备 MAC 地址
 
 ## 系统要求
 
@@ -31,13 +33,12 @@
 ### 1. 安装 Python 依赖
 
 ```bash
-cd openclaw-bridge-client
 pip install -r requirements.txt
 ```
 
 ### 2. 安装 OpenClaw CLI
 
-确保已安装 Node.js >= 22.16.0，然后全局安装 OpenClaw：
+确保已安装 Node.js >= 22.16.0，然后全局安装：
 
 ```bash
 npm install -g @anthropics/claude-code
@@ -63,20 +64,35 @@ python ui.py
    - 格式: `ws://服务器地址:端口/ws/bridge`
    - 示例: `ws://api.example.com:8001/ws/bridge`
 
-2. **智能体ID**: 在管理后台配置的智能体标识
-   - 可在设备管理页面查看
+2. **设备MAC地址**: 设备的唯一标识符
+   - 用于智能体路由到对应的客户端
+   - 可手动输入或通过**扫码绑定**自动获取
+   - 示例: `fc:01:2c:da:18:d2`
 
-3. **OpenClaw路径**: OpenClaw CLI 程序路径
-   - Windows: 通常在 `%APPDATA%\npm\openclaw.cmd`
-   - macOS: 通常在 `/usr/local/bin/openclaw`
-   - 可点击"自动检测"按钮自动查找
+3. **小龙虾会话**: 从下拉列表中选择一个会话
+   - 自动获取所有可用会话
+   - 显示会话名称和最后活跃时间
+   - 支持刷新会话列表
+
+> **注意**: OpenClaw CLI 路径会自动从系统 PATH 中检测，无需手动配置。
+
+### 扫码绑定设备
+
+1. 点击"扫码绑定"按钮
+2. 使用手机扫描二维码
+3. 在手机页面输入手机号获取验证码
+4. 输入验证码登录
+5. 从设备列表中选择要绑定的设备
+6. 确认后 MAC 地址自动填入配置
 
 ### 操作步骤
 
-1. 填写配置信息
-2. 点击"保存配置"保存设置
-3. 点击"连接"启动客户端
-4. 观察日志确认连接成功
+1. 填写服务器地址
+2. 输入设备 MAC 地址或点击"扫码绑定"自动获取
+3. 从下拉列表中选择一个小龙虾会话（点击"刷新"可更新列表）
+4. 点击"保存配置"保存设置
+5. 点击"连接"启动客户端
+6. 观察日志确认连接成功
 
 ## 打包为可执行文件
 
@@ -104,25 +120,6 @@ pyinstaller --onefile --windowed --name "OpenClawBridgeClient" ui.py
 
 打包完成后，可执行文件位于 `dist/OpenClawBridgeClient`
 
-### 打包参数说明
-
-| 参数 | 说明 |
-|------|------|
-| `--onefile` | 打包成单个可执行文件 |
-| `--windowed` | 不显示命令行窗口（仅 GUI） |
-| `--name` | 指定输出文件名 |
-| `--icon=xxx.ico` | 指定图标文件（可选） |
-
-### 完整打包命令（带图标）
-
-```bash
-# Windows
-pyinstaller --onefile --windowed --icon=icon.ico --name "OpenClawBridgeClient" ui.py
-
-# macOS
-pyinstaller --onefile --windowed --icon=icon.icns --name "OpenClawBridgeClient" ui.py
-```
-
 ## 配置文件
 
 配置保存在 `config.json` 文件中：
@@ -130,8 +127,8 @@ pyinstaller --onefile --windowed --icon=icon.icns --name "OpenClawBridgeClient" 
 ```json
 {
   "server_url": "ws://127.0.0.1:8001/ws/bridge",
-  "agent_id": "your-agent-id",
-  "openclaw_path": "/usr/local/bin/openclaw"
+  "mac_address": "fc:01:2c:da:18:d2",
+  "session_id": "7a624aee-178c-431f-97ba-e473380b1664"
 }
 ```
 
@@ -144,7 +141,7 @@ pyinstaller --onefile --windowed --icon=icon.icns --name "OpenClawBridgeClient" 
 {
   "type": "register",
   "clientId": "abc123",
-  "agentId": "agent-001"
+  "macAddress": "fc:01:2c:da:18:d2"
 }
 ```
 
@@ -181,7 +178,8 @@ pyinstaller --onefile --windowed --icon=icon.icns --name "OpenClawBridgeClient" 
 {
   "type": "register_ack",
   "success": true,
-  "clientId": "abc123"
+  "clientId": "abc123",
+  "macAddress": "fc:01:2c:da:18:d2"
 }
 ```
 
@@ -216,18 +214,35 @@ pyinstaller --onefile --windowed --icon=icon.icns --name "OpenClawBridgeClient" 
 2. 手动浏览选择程序路径
 3. Windows 用户检查 `%APPDATA%\npm\` 目录
 
+### Q: 会话列表为空或获取失败
+
+1. 确认 OpenClaw 已正确安装并配置
+2. 先在终端中运行 `openclaw sessions` 验证会话列表
+3. 检查 OpenClaw 是否有活跃的会话
+
+### Q: 扫码绑定提示"二维码已过期"
+
+1. 二维码有效期 5 分钟，请重新点击"扫码绑定"
+2. 确保手机网络正常
+
+### Q: 扫码登录后没有设备可选
+
+1. 确认已在万物连平台绑定设备
+2. 检查设备是否在账户下注册
+
 ### Q: 命令执行失败
 
 1. 检查 OpenClaw 是否正确配置
 2. 确认 Node.js 版本 >= 22.16.0
-3. 查看 OpenClaw 日志获取详细错误
+3. 确认选择的会话有效
+4. 查看 OpenClaw 日志获取详细错误
 
 ## 开发说明
 
 ### 项目结构
 
 ```
-openclaw-bridge-client/
+client/
 ├── client.py        # 核心客户端逻辑
 ├── ui.py            # Tkinter GUI
 ├── requirements.txt # Python 依赖
@@ -237,7 +252,9 @@ openclaw-bridge-client/
 
 ### 核心类
 
-- `OpenClawBridgeClient`: WebSocket 客户端，处理连接和消息
+- `OpenClawBridgeClient`: WebSocket 客户端，处理连接、消息和命令执行
+- `SessionInfo`: 会话信息数据类
+- `QRCodeDialog`: 二维码对话框
 - `BridgeClientApp`: Tkinter GUI 应用
 
 ## 许可证

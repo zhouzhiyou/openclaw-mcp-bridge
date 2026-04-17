@@ -1,5 +1,5 @@
 server:
-  port: 8001
+  port: 8000
 
 spring:
   application:
@@ -13,14 +13,18 @@ spring:
         version: 1.0.0
         protocol: sse
         stdio: false
+  profiles:
+    active: prod
 
 # OpenClaw 配置
 openclaw:
-  # 命令执行默认超时时间（秒）
   command-timeout: 120
-  # 本地管理服务 API 地址（用于查询会话映射）
-  local-api-url: http://127.0.0.1:48080
-  local-api-timeout: 5000
+  default-timeout: 120
+
+# 用户登录配置
+user-login:
+  captcha-expire-minutes: 5
+  token-expire-hours: 24
 
 logging:
   level:

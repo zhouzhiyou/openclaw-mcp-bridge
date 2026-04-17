@@ -9,12 +9,14 @@ import asyncio
 import json
 import logging
 import os
-import platform
-import sys
 import threading
+import time
 import tkinter as tk
 from tkinter import ttk, scrolledtext, messagebox
-from typing import Optional
+from typing import Optional, List, Dict
+from urllib.parse import urlparse
+
+import requests
 
 from client import OpenClawBridgeClient
 
@@ -33,8 +35,8 @@ def load_config() -> dict:
     """加载配置"""
     default_config = {
         "server_url": "ws://127.0.0.1:8001/ws/bridge",
-        "agent_id": "",
-        "openclaw_path": ""
+        "mac_address": "",
+        "session_id": ""
     }
 
     if os.path.exists(CONFIG_FILE):
@@ -57,14 +59,130 @@ def save_config(config: dict):
         logger.error(f"保存配置失败: {e}")
 
 
+class QRCodeDialog(tk.Toplevel):
+    """二维码对话框"""
+
+    def __init__(self, parent, qr_url: str, on_close_callback=None):
+        super().__init__(parent)
+        self.title("扫码绑定设备")
+        self.geometry("360x500")
+        self.resizable(False, False)
+        self.qr_url = qr_url
+        self.on_close_callback = on_close_callback
+
+        # 模态对话框
+        self.transient(parent)
+        self.grab_set()
+
+        # 创建二维码
+        self.create_qr_code(qr_url)
+
+        # 关闭事件
+        self.protocol("WM_DELETE_WINDOW", self.on_close)
+
+    def create_qr_code(self, url: str):
+        """生成并显示二维码"""
+        try:
+            import qrcode
+            from PIL import ImageTk, Image
+
+            # 生成二维码
+            qr = qrcode.QRCode(
+                version=1,
+                error_correction=qrcode.constants.ERROR_CORRECT_L,
+                box_size=10,
+                border=2,
+            )
+            qr.add_data(url)
+            qr.make(fit=True)
+
+            img = qr.make_image(fill_color="black", back_color="white")
+            img = img.resize((220, 220), Image.Resampling.LANCZOS)
+
+            # 显示
+            self.photo = ImageTk.PhotoImage(img)
+
+            # 标题
+            title_label = ttk.Label(self, text="请使用手机扫描二维码", font=('', 12, 'bold'))
+            title_label.pack(pady=(15, 10))
+
+            # 二维码图片
+            qr_label = ttk.Label(self, image=self.photo)
+            qr_label.pack(pady=5)
+
+            # 提示
+            hint_label = ttk.Label(self, text="扫描后登录并选择设备", foreground="gray")
+            hint_label.pack(pady=5)
+
+            # 链接区域
+            link_frame = ttk.Frame(self)
+            link_frame.pack(pady=10, padx=15, fill=tk.X)
+
+            ttk.Label(link_frame, text="或复制链接到浏览器：").pack(anchor=tk.W)
+
+            # 链接文本框（可复制）
+            link_entry = ttk.Entry(link_frame, width=45)
+            link_entry.insert(0, url)
+            link_entry.pack(fill=tk.X, pady=5)
+            link_entry.config(state='readonly')
+
+            # 复制按钮
+            def copy_link():
+                self.clipboard_clear()
+                self.clipboard_append(url)
+                self.update()  # 确保剪贴板更新
+                copy_btn.config(text="已复制!", state=tk.DISABLED)
+                self.after(2000, lambda: copy_btn.config(text="复制链接", state=tk.NORMAL))
+
+            copy_btn = ttk.Button(link_frame, text="复制链接", command=copy_link)
+            copy_btn.pack(pady=5)
+
+            # 状态
+            self.status_label = ttk.Label(self, text="等待扫码...", foreground="blue")
+            self.status_label.pack(pady=10)
+
+            # 取消按钮
+            cancel_btn = ttk.Button(self, text="取消", command=self.on_close)
+            cancel_btn.pack(pady=10)
+
+        except ImportError:
+            # 如果没有安装 qrcode 库，显示链接
+            ttk.Label(self, text="请访问以下链接登录：").pack(pady=20)
+            link_entry = ttk.Entry(self, width=45)
+            link_entry.insert(0, url)
+            link_entry.pack(pady=5, padx=15)
+            link_entry.config(state='readonly')
+
+            def copy_link():
+                self.clipboard_clear()
+                self.clipboard_append(url)
+                self.update()
+                copy_btn.config(text="已复制!")
+
+            copy_btn = ttk.Button(self, text="复制链接", command=copy_link)
+            copy_btn.pack(pady=10)
+            ttk.Button(self, text="关闭", command=self.on_close).pack(pady=10)
+
+    def update_status(self, status: str, color: str = "blue"):
+        """更新状态"""
+        if hasattr(self, 'status_label') and self.status_label:
+            self.status_label.configure(text=status, foreground=color)
+
+    def on_close(self):
+        """关闭对话框"""
+        if self.on_close_callback:
+            self.on_close_callback()
+        self.destroy()
+
+
 class BridgeClientApp:
     """桥接客户端 GUI 应用"""
 
     def __init__(self):
         self.root = tk.Tk()
         self.root.title("OpenClaw MCP 桥接客户端")
-        self.root.geometry("600x500")
-        self.root.minsize(500, 400)
+        self.root.geometry("550x480")
+        self.root.minsize(450, 430)
 
         # 配置
         self.config = load_config()
@@ -74,11 +192,22 @@ class BridgeClientApp:
         self.loop: Optional[asyncio.AbstractEventLoop] = None
         self.client_thread: Optional[threading.Thread] = None
 
+        # 会话列表
+        self.sessions: List[Dict] = []
+
+        # 扫码登录相关
+        self.qr_dialog: Optional[QRCodeDialog] = None
+        self.polling_session_id: Optional[str] = None
+        self.polling_active = False
+
         # 创建界面
         self.create_widgets()
 
         # 加载配置到界面
         self.load_config_to_ui()
+
+        # 自动刷新会话列表
+        self.refresh_sessions()
 
         # 设置关闭事件
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
@@ -97,29 +226,27 @@ class BridgeClientApp:
         ttk.Label(config_frame, text="服务器地址:").grid(row=0, column=0, sticky=tk.W, pady=5)
         self.server_url_var = tk.StringVar()
         self.server_url_entry = ttk.Entry(config_frame, textvariable=self.server_url_var, width=50)
-        self.server_url_entry.grid(row=0, column=1, sticky=tk.EW, padx=5, pady=5)
+        self.server_url_entry.grid(row=0, column=1, columnspan=2, sticky=tk.EW, padx=5, pady=5)
 
-        # 智能体ID
-        ttk.Label(config_frame, text="智能体ID:").grid(row=1, column=0, sticky=tk.W, pady=5)
-        self.agent_id_var = tk.StringVar()
-        self.agent_id_entry = ttk.Entry(config_frame, textvariable=self.agent_id_var, width=50)
-        self.agent_id_entry.grid(row=1, column=1, sticky=tk.EW, padx=5, pady=5)
+        # 设备MAC地址
+        ttk.Label(config_frame, text="设备MAC地址:").grid(row=1, column=0, sticky=tk.W, pady=5)
+        self.mac_address_var = tk.StringVar()
+        self.mac_address_entry = ttk.Entry(config_frame, textvariable=self.mac_address_var, width=42)
+        self.mac_address_entry.grid(row=1, column=1, sticky=tk.EW, padx=5, pady=5)
 
-        # OpenClaw路径
-        ttk.Label(config_frame, text="OpenClaw路径:").grid(row=2, column=0, sticky=tk.W, pady=5)
-        openclaw_frame = ttk.Frame(config_frame)
-        openclaw_frame.grid(row=2, column=1, sticky=tk.EW, padx=5, pady=5)
+        # 扫码绑定按钮
+        self.scan_btn = ttk.Button(config_frame, text="选择设备", command=self.show_qr_code, width=10)
+        self.scan_btn.grid(row=1, column=2, padx=5, pady=5)
 
-        self.openclaw_path_var = tk.StringVar()
-        self.openclaw_entry = ttk.Entry(openclaw_frame, textvariable=self.openclaw_path_var, width=40)
-        self.openclaw_entry.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        # 小龙虾会话 - 改为下拉选择
+        ttk.Label(config_frame, text="小龙虾会话:").grid(row=2, column=0, sticky=tk.W, pady=5)
+        self.session_combo = ttk.Combobox(config_frame, width=42, state="readonly")
+        self.session_combo.grid(row=2, column=1, sticky=tk.EW, padx=5, pady=5)
+        self.session_combo.bind("<<ComboboxSelected>>", self.on_session_selected)
 
-        self.browse_btn = ttk.Button(openclaw_frame, text="浏览...", command=self.browse_openclaw)
-        self.browse_btn.pack(side=tk.RIGHT, padx=(5, 0))
-
-        # 自动检测按钮
-        self.auto_detect_btn = ttk.Button(config_frame, text="自动检测", command=self.auto_detect_openclaw)
-        self.auto_detect_btn.grid(row=3, column=1, sticky=tk.W, padx=5, pady=5)
+        # 刷新会话按钮
+        self.refresh_btn = ttk.Button(config_frame, text="刷新", command=self.refresh_sessions, width=6)
+        self.refresh_btn.grid(row=2, column=2, padx=5, pady=5)
 
         config_frame.columnconfigure(1, weight=1)
 
@@ -189,107 +316,203 @@ class BridgeClientApp:
     def load_config_to_ui(self):
         """加载配置到界面"""
         self.server_url_var.set(self.config.get("server_url", ""))
-        self.agent_id_var.set(self.config.get("agent_id", ""))
-        self.openclaw_path_var.set(self.config.get("openclaw_path", ""))
+        self.mac_address_var.set(self.config.get("mac_address", ""))
+
+    def get_server_base_url(self) -> str:
+        """从 WebSocket URL 获取 HTTP 基础 URL"""
+        ws_url = self.server_url_var.get().strip()
+        if not ws_url:
+            return "http://127.0.0.1:8000"
+
+        # ws://host:port/path -> http://host:port
+        # ws://host/path -> http://host (内网穿透场景，不带端口)
+        parsed = urlparse(ws_url)
+        host = parsed.hostname or "127.0.0.1"
+        port = parsed.port
+
+        if port:
+            return f"http://{host}:{port}"
+        else:
+            return f"http://{host}"
+
+    def show_qr_code(self):
+        """显示二维码进行扫码绑定"""
+        base_url = self.get_server_base_url()
+
+        try:
+            # 创建登录会话（增加超时时间，适应内网穿透场景）
+            response = requests.post(f"{base_url}/api/login-session/create", timeout=30)
+            result = response.json()
+
+            if not result.get("success"):
+                messagebox.showerror("错误", "创建登录会话失败")
+                return
+
+            session_id = result["data"]["sessionId"]
+            login_url = f"{base_url}/static/login.html?session={session_id}"
+
+            logger.info(f"创建登录会话: {session_id}")
+            logger.info(f"登录链接: {login_url}")
+
+            # 显示二维码对话框
+            self.qr_dialog = QRCodeDialog(self.root, login_url, on_close_callback=self.on_qr_dialog_close)
+            self.polling_session_id = session_id
+            self.polling_active = True
+
+            # 开始轮询
+            self.poll_login_result()
+
+        except Exception as e:
+            logger.error(f"创建二维码失败: {e}")
+            messagebox.showerror("错误", f"创建二维码失败: {e}")
+
+    def on_qr_dialog_close(self):
+        """二维码对话框关闭回调"""
+        self.polling_active = False
+        self.polling_session_id = None
+        self.qr_dialog = None
+
+    def poll_login_result(self):
+        """轮询登录结果"""
+        if not self.polling_active or not self.polling_session_id:
+            return
+
+        if not self.qr_dialog or not self.qr_dialog.winfo_exists():
+            self.polling_active = False
+            return
+
+        base_url = self.get_server_base_url()
+
+        try:
+            response = requests.get(
+                f"{base_url}/api/login-session/result/{self.polling_session_id}",
+                timeout=30
+            )
+            result = response.json()
+
+            if result.get("success"):
+                data = result.get("data", {})
+                if data.get("confirmed") == "true":
+                    mac_address = data.get("macAddress")
+                    if mac_address:
+                        logger.info(f"获取到 MAC 地址: {mac_address}")
+                        self.mac_address_var.set(mac_address)
+                        self.qr_dialog.update_status("绑定成功!", "green")
+                        self.root.after(1000, self.close_qr_dialog)
+                        return
+
+                # 继续轮询
+                self.root.after(2000, self.poll_login_result)
+            else:
+                # 会话过期
+                self.qr_dialog.update_status("二维码已过期", "red")
+                self.polling_active = False
+
+        except Exception as e:
+            logger.error(f"轮询登录结果失败: {e}")
+            # 继续轮询
+            self.root.after(3000, self.poll_login_result)
+
+    def close_qr_dialog(self):
+        """关闭二维码对话框"""
+        self.polling_active = False
+        if self.qr_dialog and self.qr_dialog.winfo_exists():
+            self.qr_dialog.destroy()
+        self.qr_dialog = None
+        self.polling_session_id = None
+
+    def refresh_sessions(self):
+        """刷新会话列表"""
+        self.refresh_btn.configure(state=tk.DISABLED)
+        self.root.after(100, self._do_refresh_sessions)
+
+    def _do_refresh_sessions(self):
+        """执行刷新会话列表"""
+        try:
+            self.sessions = OpenClawBridgeClient.get_sessions_static()
+
+            # 构建下拉选项
+            combo_values = []
+            for s in self.sessions:
+                combo_values.append(s["display_name"])
+
+            self.session_combo['values'] = combo_values
+
+            if self.sessions:
+                # 尝试恢复之前选择的会话
+                saved_session_id = self.config.get("session_id", "")
+                selected_index = 0
+
+                for i, s in enumerate(self.sessions):
+                    if s["session_id"] == saved_session_id:
+                        selected_index = i
+                        break
+
+                self.session_combo.current(selected_index)
+                logger.info(f"已加载 {len(self.sessions)} 个会话")
+            else:
+                self.session_combo.set("未找到会话")
+                logger.warning("未找到任何会话，请先在小龙虾中创建会话")
+
+        except Exception as e:
+            logger.error(f"刷新会话列表失败: {e}")
+            self.session_combo['values'] = ["获取失败"]
+            self.session_combo.current(0)
+        finally:
+            self.refresh_btn.configure(state=tk.NORMAL)
+
+    def on_session_selected(self, event):
+        """会话选择事件"""
+        index = self.session_combo.current()
+        if 0 <= index < len(self.sessions):
+            session = self.sessions[index]
+            logger.info(f"已选择会话: {session['display_name']} (ID: {session['session_id'][:8]}...)")
+
+    def get_selected_session_id(self) -> str:
+        """获取选中的会话ID"""
+        index = self.session_combo.current()
+        if 0 <= index < len(self.sessions):
+            return self.sessions[index]["session_id"]
+        return ""
 
     def save_current_config(self):
         """保存当前配置"""
         config = {
             "server_url": self.server_url_var.get(),
-            "agent_id": self.agent_id_var.get(),
-            "openclaw_path": self.openclaw_path_var.get()
+            "mac_address": self.mac_address_var.get(),
+            "session_id": self.get_selected_session_id()
         }
         save_config(config)
         self.config = config
         messagebox.showinfo("成功", "配置已保存")
 
-    def browse_openclaw(self):
-        """浏览选择 OpenClaw 程序"""
-        system = platform.system()
-        if system == "Windows":
-            filetypes = [("可执行文件", "*.exe *.cmd *.bat"), ("所有文件", "*.*")]
-        else:
-            filetypes = [("所有文件", "*")]
-
-        from tkinter import filedialog
-        filename = filedialog.askopenfilename(
-            title="选择 OpenClaw 程序",
-            filetypes=filetypes
-        )
-        if filename:
-            self.openclaw_path_var.set(filename)
-
-    def auto_detect_openclaw(self):
-        """自动检测 OpenClaw 程序"""
-        system = platform.system()
-        detected_path = None
-
-        if system == "Windows":
-            # Windows: 尝试从环境变量和常见路径检测
-            possible_paths = [
-                os.path.join(os.environ.get("APPDATA", ""), "npm", "openclaw.cmd"),
-                os.path.join(os.environ.get("LOCALAPPDATA", ""), "npm", "openclaw.cmd"),
-                os.path.join(os.environ.get("ProgramFiles", ""), "nodejs", "openclaw.cmd"),
-            ]
-
-            # 检查 PATH 环境变量
-            path_env = os.environ.get("PATH", "").split(os.pathsep)
-            for path_dir in path_env:
-                possible_paths.append(os.path.join(path_dir, "openclaw.cmd"))
-                possible_paths.append(os.path.join(path_dir, "openclaw.exe"))
-
-        else:  # macOS / Linux
-            # macOS: 尝试常见路径
-            possible_paths = [
-                "/usr/local/bin/openclaw",
-                "/usr/bin/openclaw",
-                os.path.expanduser("~/.npm-global/bin/openclaw"),
-                os.path.expanduser("~/node_modules/.bin/openclaw"),
-            ]
-
-            # 检查 PATH 环境变量
-            path_env = os.environ.get("PATH", "").split(os.pathsep)
-            for path_dir in path_env:
-                possible_paths.append(os.path.join(path_dir, "openclaw"))
-
-        # 尝试每个路径
-        for path in possible_paths:
-            if path and os.path.isfile(path):
-                detected_path = path
-                break
-
-        if detected_path:
-            self.openclaw_path_var.set(detected_path)
-            messagebox.showinfo("检测成功", f"已检测到 OpenClaw: {detected_path}")
-        else:
-            messagebox.showwarning("检测失败", "未能自动检测到 OpenClaw，请手动选择")
-
     def connect(self):
         """连接到服务器"""
         server_url = self.server_url_var.get().strip()
-        agent_id = self.agent_id_var.get().strip()
-        openclaw_path = self.openclaw_path_var.get().strip()
+        mac_address = self.mac_address_var.get().strip()
+        session_id = self.get_selected_session_id()
 
         # 验证输入
         if not server_url:
             messagebox.showerror("错误", "请输入服务器地址")
             return
-        if not agent_id:
-            messagebox.showerror("错误", "请输入智能体ID")
+        if not mac_address:
+            messagebox.showerror("错误", "请输入设备MAC地址或点击扫码绑定")
             return
-        if not openclaw_path:
-            messagebox.showerror("错误", "请选择 OpenClaw 程序路径")
-            return
-        if not os.path.isfile(openclaw_path):
-            messagebox.showerror("错误", "OpenClaw 程序不存在")
+        if not session_id:
+            messagebox.showerror("错误", "请选择一个会话")
             return
 
         # 更新状态
         self.update_status("正在连接...", "orange")
         self.connect_btn.configure(state=tk.DISABLED)
 
-        # 创建客户端
-        self.client = OpenClawBridgeClient(server_url, agent_id, openclaw_path)
+        # 创建客户端，传入回调函数（OpenClaw路径自动检测）
+        self.client = OpenClawBridgeClient(
+            server_url, mac_address, session_id,
+            on_connected=self.on_connected,
+            on_disconnected=self.on_disconnected
+        )
 
         # 更新客户端ID显示
         self.client_id_label.configure(text=self.client.client_id)
@@ -312,15 +535,27 @@ class BridgeClientApp:
 
     def disconnect(self):
         """断开连接"""
-        if self.client:
-            # 在事件循环中执行断开
-            if self.loop and self.loop.is_running():
-                asyncio.run_coroutine_threadsafe(self.client.disconnect(), self.loop)
+        if self.client and self.client.running:
+            self.client.running = False
+            if self.loop and not self.loop.is_closed():
+                try:
+                    asyncio.run_coroutine_threadsafe(self.client.disconnect(), self.loop)
+                except Exception as e:
+                    logger.error(f"断开连接异常: {e}")
 
         self.update_status("未连接", "red")
         self.client_id_label.configure(text="-")
         self.connect_btn.configure(state=tk.NORMAL)
         self.disconnect_btn.configure(state=tk.DISABLED)
+
+    def on_connected(self):
+        """连接成功回调"""
+        self.update_status("已连接", "green")
+
+    def on_disconnected(self):
+        """连接断开回调"""
+        self.update_status("未连接", "red")
+        self.client_id_label.configure(text="-")
 
     def update_status(self, status: str, color: str):
         """更新状态显示"""
@@ -339,6 +574,7 @@ class BridgeClientApp:
 
     def on_close(self):
         """关闭窗口"""
+        self.polling_active = False
         if self.client and self.client.running:
             if messagebox.askokcancel("退出", "客户端正在运行，确定要退出吗？"):
                 self.disconnect()

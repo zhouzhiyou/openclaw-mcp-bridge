@@ -15,7 +15,7 @@ import java.util.Map;
 
 /**
  * HTTP 请求头拦截器
- * 提取 X-Linx-Agent-Id 和 X-Linx-Device-Id 存入请求上下文
+ * 提取 X-Linx-Mac-Address 等标识存入请求上下文
  */
 @Component
 public class HttpHeaderInterceptor implements HandlerInterceptor {
@@ -27,6 +27,7 @@ public class HttpHeaderInterceptor implements HandlerInterceptor {
         // 提取请求头
         String deviceId = request.getHeader(McpHeaderUtil.HEADER_DEVICE_ID);
         String agentId = request.getHeader(McpHeaderUtil.HEADER_AGENT_ID);
+        String macAddress = request.getHeader(McpHeaderUtil.HEADER_MAC_ADDRESS);
 
         Map<String, String> headerData = new HashMap<>();
 
@@ -36,7 +37,11 @@ public class HttpHeaderInterceptor implements HandlerInterceptor {
 
         if (StrUtil.isNotEmpty(agentId)) {
             headerData.put(McpHeaderUtil.HEADER_AGENT_ID, agentId);
-            logger.debug("请求来自智能体: {}", agentId);
+        }
+
+        if (StrUtil.isNotEmpty(macAddress)) {
+            headerData.put(McpHeaderUtil.HEADER_MAC_ADDRESS, macAddress);
+            logger.debug("请求来自设备: {}", macAddress);
         }
 
         // 存入上下文

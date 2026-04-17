@@ -6,7 +6,7 @@ import java.util.Map;
 
 /**
  * MCP Header 工具类
- * 用于获取 HTTP 请求头中的智能体标识
+ * 用于获取 HTTP 请求头中的设备标识
  */
 public class McpHeaderUtil {
 
@@ -15,6 +15,9 @@ public class McpHeaderUtil {
 
     /** 智能体 ID Header */
     public static final String HEADER_AGENT_ID = "X-Linx-Agent-Id";
+
+    /** MAC 地址 Header */
+    public static final String HEADER_MAC_ADDRESS = "X-Linx-Device-Id";
 
     /**
      * 获取设备 ID
@@ -39,9 +42,20 @@ public class McpHeaderUtil {
     }
 
     /**
-     * 检查是否有智能体标识
+     * 获取 MAC 地址
      */
-    public static boolean hasAgentId() {
-        return getAgentId() != null && !getAgentId().isEmpty();
+    public static String getMacAddress() {
+        Map<String, String> data = RequestContext.getData();
+        if (CollUtil.isNotEmpty(data)) {
+            return data.get(HEADER_MAC_ADDRESS);
+        }
+        return null;
+    }
+
+    /**
+     * 检查是否有 MAC 地址
+     */
+    public static boolean hasMacAddress() {
+        return getMacAddress() != null && !getMacAddress().isEmpty();
     }
 }

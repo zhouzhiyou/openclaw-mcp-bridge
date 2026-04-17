@@ -1,0 +1,4 @@
+# 开发环境配置
+wanwulian:
+  base-url: http://localhost:9074
+  api-prefix: /wanwulian-api

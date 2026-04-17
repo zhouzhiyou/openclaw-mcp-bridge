@@ -35,18 +35,18 @@ public class CommandService {
     }
 
     /**
-     * 发送命令到指定智能体的客户端
+     * 发送命令到指定MAC地址的客户端
      */
-    public CommandResult sendCommand(String agentId, String command, Integer timeout) {
+    public CommandResult sendCommand(String macAddress, String command, Integer timeout) {
         // 获取客户端会话
-        ClientSession clientSession = sessionManager.getSessionByAgentId(agentId);
+        ClientSession clientSession = sessionManager.getSessionByMacAddress(macAddress);
         if (clientSession == null) {
-            return CommandResult.error("智能体 " + agentId + " 的客户端未连接");
+            return CommandResult.error("设备 " + macAddress + " 的客户端未连接");
         }
 
         WebSocketSession session = clientSession.getSession();
         if (!session.isOpen()) {
-            return CommandResult.error("智能体 " + agentId + " 的客户端连接已断开");
+            return CommandResult.error("设备 " + macAddress + " 的客户端连接已断开");
         }
 
         // 生成请求ID
@@ -67,7 +67,7 @@ public class CommandService {
 
             // 发送消息
             session.sendMessage(new TextMessage(request.toString()));
-            log.info("发送命令到客户端: agentId={}, requestId={}", agentId, requestId);
+            log.info("发送命令到客户端: macAddress={}, requestId={}", macAddress, requestId);
 
             // 等待响应
             String result = future.get(timeoutSeconds + 10, TimeUnit.SECONDS);

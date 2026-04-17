@@ -1,0 +1,9 @@
+# 生产环境配置
+wanwulian:
+  base-url: https://wanwulian-api.mj02.com
+  api-prefix: /wanwulian-api
+
+logging:
+  level:
+    cn.future.openclaw.mcp: INFO
+    org.springframework.ai.mcp: INFO

@@ -87,15 +87,20 @@ public class BridgeWebSocketHandler implements WebSocketHandler {
      */
     private void handleRegister(WebSocketSession session, JSONObject json) throws IOException {
         String clientId = json.getStr("clientId");
-        String agentId = json.getStr("agentId");
+        String macAddress = json.getStr("macAddress");
 
         if (clientId == null || clientId.isEmpty()) {
             sendError(session, "注册失败: clientId 不能为空");
             return;
         }
 
+        if (macAddress == null || macAddress.isEmpty()) {
+            sendError(session, "注册失败: macAddress 不能为空");
+            return;
+        }
+
         // 注册客户端
-        sessionManager.registerClient(clientId, agentId, session);
+        sessionManager.registerClient(clientId, macAddress, session);
         session.getAttributes().put("clientId", clientId);
 
         // 发送注册成功响应
@@ -103,9 +108,10 @@ public class BridgeWebSocketHandler implements WebSocketHandler {
         response.set("type", "register_ack");
         response.set("success", true);
         response.set("clientId", clientId);
+        response.set("macAddress", macAddress);
         session.sendMessage(new TextMessage(response.toString()));
 
-        log.info("客户端注册成功: clientId={}, agentId={}", clientId, agentId);
+        log.info("客户端注册成功: clientId={}, macAddress={}", clientId, macAddress);
     }
 
     /**
