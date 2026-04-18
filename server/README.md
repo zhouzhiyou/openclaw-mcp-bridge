@@ -55,8 +55,8 @@ java -jar target/aigf-openclaw-mcp-1.0.0.jar
 ```
 
 服务启动后：
-- MCP 端点: `http://localhost:8001`
-- WebSocket 端点: `ws://localhost:8001/ws/bridge`
+- MCP 端点: `http://localhost:8000`
+- WebSocket 端点: `ws://localhost:8000/ws/bridge`
 
 ### 2. 运行桥接客户端
 
@@ -67,7 +67,7 @@ python ui.py
 ```
 
 配置项：
-- **服务器地址**: `ws://your-server:8001/ws/bridge`
+- **服务器地址**: `ws://your-server:8000/ws/bridge`
 - **智能体ID**: 在管理后台配置的智能体标识
 - **OpenClaw路径**: OpenClaw CLI 程序路径
 

@@ -62,7 +62,7 @@ python ui.py
 
 1. **服务器地址**: MCP 服务的 WebSocket 地址
    - 格式: `ws://服务器地址:端口/ws/bridge`
-   - 示例: `ws://api.example.com:8001/ws/bridge`
+   - 示例: `ws://api.example.com:8000/ws/bridge`
 
 2. **设备MAC地址**: 设备的唯一标识符
    - 用于智能体路由到对应的客户端
@@ -126,7 +126,7 @@ pyinstaller --onefile --windowed --name "OpenClawBridgeClient" ui.py
 
 ```json
 {
-  "server_url": "ws://127.0.0.1:8001/ws/bridge",
+  "server_url": "ws://127.0.0.1:8000/ws/bridge",
   "mac_address": "fc:01:2c:da:18:d2",
   "session_id": "7a624aee-178c-431f-97ba-e473380b1664"
 }

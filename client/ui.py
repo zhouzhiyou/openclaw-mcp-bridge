@@ -34,7 +34,7 @@ CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.j
 def load_config() -> dict:
     """加载配置"""
     default_config = {
-        "server_url": "ws://127.0.0.1:8001/ws/bridge",
+        "server_url": "ws://127.0.0.1:8000/ws/bridge",
         "mac_address": "",
         "session_id": ""
     }
