@@ -49,7 +49,7 @@
 ### 1. 部署 MCP 服务
 
 ```bash
-cd D:/project/aigf-openclaw-mcp
+cd server
 mvn clean package -DskipTests
 java -jar target/aigf-openclaw-mcp-1.0.0.jar
 ```
@@ -61,7 +61,7 @@ java -jar target/aigf-openclaw-mcp-1.0.0.jar
 ### 2. 运行桥接客户端
 
 ```bash
-cd D:/project/openclaw-bridge-client
+cd client
 pip install -r requirements.txt
 python ui.py
 ```
@@ -73,7 +73,7 @@ python ui.py
 
 ### 3. 管理智能体映射
 
-在管理后台 (`D:/project/web/shuijingqiu-ui-admin`) 的设备管理页面配置 OpenClaw 会话。
+在管理后台的设备管理页面配置 OpenClaw 会话。
 
 ## MCP 工具
 
@@ -161,9 +161,7 @@ python ui.py
 
 ## 相关项目
 
-- **桥接客户端**: `D:/project/openclaw-bridge-client` (Python + Tkinter)
-- **本地管理服务**: `D:/project/shuijingqiu - 副本`
-- **管理后台前端**: `D:/project/web/shuijingqiu-ui-admin`
+- **桥接客户端**: `client/` (Python + Tkinter)
 
 ## 故障排查
 

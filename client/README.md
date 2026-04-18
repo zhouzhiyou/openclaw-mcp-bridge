@@ -41,7 +41,7 @@ pip install -r requirements.txt
 确保已安装 Node.js >= 22.16.0，然后全局安装：
 
 ```bash
-npm install -g @anthropics/claude-code
+npm install -g openclaw@latest
 ```
 
 安装后验证：
@@ -210,7 +210,7 @@ pyinstaller --onefile --windowed --name "OpenClawBridgeClient" ui.py
 
 ### Q: 找不到 OpenClaw 程序
 
-1. 确认已全局安装 `@anthropics/claude-code`
+1. 确认已全局安装 `openclaw`
 2. 手动浏览选择程序路径
 3. Windows 用户检查 `%APPDATA%\npm\` 目录
 
