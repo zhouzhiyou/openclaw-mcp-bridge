@@ -75,13 +75,24 @@ java -jar target/aigf-openclaw-mcp-1.0.0.jar
 
 **配置说明**：
 
-修改 `application.yml` 配置万物连服务地址：
+服务地址通过环境变量配置（推荐）：
 
-```yaml
-wanwulian:
-  base-url: http://your-wanwulian-server:48080
-  api-prefix: /wanwulian-api
+```bash
+# Linux/macOS
+export WANWULIAN_BASE_URL=https://your-wanwulian-server.com
+export WANWULIAN_API_PREFIX=/wanwulian-api
+
+# Windows PowerShell
+$env:WANWULIAN_BASE_URL="https://your-wanwulian-server.com"
+$env:WANWULIAN_API_PREFIX="/wanwulian-api"
+
+# 启动服务
+java -jar target/aigf-openclaw-mcp-1.0.0.jar
 ```
+
+或创建 `application-prod.yml` 配置文件（参考 `application-prod.yml.example`）。
+
+**本地开发**：使用 `application-dev.yml` 配置，默认指向 `localhost:9074`。
 
 ### 2. 运行桥接客户端 (本地)
 
@@ -130,6 +141,15 @@ python ui.py
 
 - [MCP 服务文档](server/README.md)
 - [桥接客户端文档](client/README.md)
+
+## 联系与支持
+
+如果这个项目对你有帮助，欢迎支持！
+
+| 微信咨询 | 赞赏支持 |
+|:--------:|:--------:|
+| <img src="images/wechat.png" width="180" /> | <img src="images/sponsor.jpg" width="180" /> |
+| 扫码添加微信咨询 | 如果觉得有用，请作者喝杯咖啡 |
 
 ## 许可证
 

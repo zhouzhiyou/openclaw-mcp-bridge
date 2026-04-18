@@ -336,6 +336,20 @@
             margin-bottom: 16px;
         }
 
+        .no-device .wechat-qr {
+            width: 200px;
+            height: 200px;
+            margin: 20px auto;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .no-device .wechat-hint {
+            color: #667eea;
+            font-size: 14px;
+            margin-top: 12px;
+        }
+
         /* 倒计时 */
         .countdown {
             font-size: 14px;
@@ -521,7 +535,9 @@
                     <div class="no-device">
                         <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15h2v2h-2v-2zm0-8h2v6h-2V9z"/></svg>
                         <div>暂无绑定设备</div>
-                        <div style="font-size: 12px; margin-top: 8px;">请先在设备上完成注册</div>
+                        <div style="font-size: 12px; margin-top: 8px;">请扫描下方二维码联系客服添加设备</div>
+                        <img class="wechat-qr" src="/images/wechat-consult.png" alt="微信咨询">
+                        <div class="wechat-hint">微信扫码咨询</div>
                     </div>
                 `;
                 return;

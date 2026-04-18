@@ -1,7 +1,9 @@
 # 生产环境配置
+# 域名通过环境变量配置，避免硬编码暴露
+# 设置环境变量: WANWULIAN_BASE_URL=https://your-domain.com
 wanwulian:
-  base-url: https://wanwulian-api.mj02.com
-  api-prefix: /wanwulian-api
+  base-url: ${WANWULIAN_BASE_URL:https://wanwulian-api.mj02.com}
+  api-prefix: ${WANWULIAN_API_PREFIX:/wanwulian-api}
 
 logging:
   level:
